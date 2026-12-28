@@ -209,8 +209,8 @@ public class LauncherActivity extends Activity {
                 RumbleUi.setIndonesian(this, !RumbleUi.indonesian(this));
                 build();
             });
-            option(rows, t("Resolution", "Resolusi"), "res", 1, "1x", "2x", "3x", "4x");
-            option(rows, t("Aspect ratio", "Rasio layar"), "aspect", 2, "4:3", "16:9", "20:9", "21:9");
+            option(rows, t("Resolution", "Resolusi"), "res", 2, "1x", "2x", "3x", "4x");
+            option(rows, t("Aspect ratio", "Rasio layar"), "aspect", 1, "4:3", "16:9", "20:9", "21:9");
             option(rows, t("Stretch to screen", "Stretch penuh"), "stretch", 1, off, on);
             option(rows, t("Smooth scaling", "Gambar halus"), "smooth", 1, off, on);
             option(rows, t("FPS limit", "Batas FPS"), "fps", 1, "60 FPS", "30 FPS");
@@ -220,8 +220,8 @@ public class LauncherActivity extends Activity {
             // Display API (Vulkan) hidden until a native Vulkan backend exists; OpenGL ES 3.2 is locked at 60 FPS.
             option(rows, t("Texture filter", "Filter tekstur"), "filter", 0, off, "1", "2");
             option(rows, "Anti-aliasing", "aa", 0, off, "2x", "4x");
-            option(rows, "PGXP", "pgxp", 0, off, t("Full", "Penuh"), t("Light", "Ringan"));
-            option(rows, t("PGXP range", "Jangkauan PGXP"), "pgxpfar", 2, t("All", "Semua"),
+            option(rows, "PGXP", "pgxp", 2, off, t("Full", "Penuh"), t("Light", "Ringan"));
+            option(rows, t("PGXP range", "Jangkauan PGXP"), "pgxpfar", 3, t("All", "Semua"),
                     t("Far", "Jauh"), t("Medium", "Sedang"), t("Near", "Dekat"));
             option(rows, "True color", "color", 0, off, on);
             option(rows, "Dithering", "dither", 1, off, on);

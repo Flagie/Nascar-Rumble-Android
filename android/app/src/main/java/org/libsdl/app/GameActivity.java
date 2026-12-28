@@ -47,7 +47,7 @@ public class GameActivity extends SDLActivity {
     protected String[] getArguments() {
         android.content.SharedPreferences p = getSharedPreferences("gfx", MODE_PRIVATE);
         java.util.List<String> a = new java.util.ArrayList<>();
-        int aspect = p.getInt("aspect", 2); // 0 = 4:3, 1 = 16:9, 2 = 20:9, 3 = 21:9
+        int aspect = p.getInt("aspect", 1); // 0 = 4:3, 1 = 16:9, 2 = 20:9, 3 = 21:9
         if (aspect > 0) {
             a.add("--widescreen");
             a.add("--wide-aspect");
@@ -55,14 +55,14 @@ public class GameActivity extends SDLActivity {
         }
         if (p.getInt("stretch", 1) == 1) a.add("--stretch");
         a.add("--internal-res");
-        a.add(String.valueOf(p.getInt("res", 1) + 1));
+        a.add(String.valueOf(p.getInt("res", 2) + 1));
         a.add("--filter");
         a.add(String.valueOf(p.getInt("filter", 0)));
         if (p.getInt("aa", 0) > 0) { a.add("--aa"); a.add(p.getInt("aa", 0) == 1 ? "2" : "4"); }
-        if (p.getInt("pgxp", 0) > 0) a.add("--pgxp");
-        if (p.getInt("pgxp", 0) == 2) a.add("--pgxp-light");
+        if (p.getInt("pgxp", 2) > 0) a.add("--pgxp");
+        if (p.getInt("pgxp", 2) == 2) a.add("--pgxp-light");
         int[] far = { 0, 8000, 4000, 2000 }; // Semua, Jauh, Sedang, Dekat
-        a.add("--pgxp-far=" + far[p.getInt("pgxpfar", 2)]);
+        a.add("--pgxp-far=" + far[p.getInt("pgxpfar", 3)]);
         if (p.getInt("info", 1) == 1) a.add("--info");
         if (p.getInt("fps", 1) == 1) a.add("--fps=30");
         if (p.getInt("color", 0) == 1) a.add("--true-color");
