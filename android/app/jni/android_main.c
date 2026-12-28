@@ -335,6 +335,7 @@ int main(int argc, char **argv)
         else if (!SDL_strcmp(argv[i], "--pgxp-light")) nr_pgxp_light = true;
         else if (!SDL_strncmp(argv[i], "--pgxp-far=", 11)) nr_pgxp_far = (float)SDL_atoi(argv[i] + 11);
         else if (!SDL_strcmp(argv[i], "--gpu")) { gpu = true; nr_gpu_skip_sw = true; }
+        else if (!SDL_strncmp(argv[i], "--fps=", 6)) continue; /* ditangani frontend Android */
         else if (!SDL_strcmp(argv[i], "--log")) continue; /* sudah dipakai di atas */
         else if (!SDL_strcmp(argv[i], "--present") && i + 1 < argc) i++; /* sudah dipakai di atas */
         else if (!SDL_strcmp(argv[i], "--wide-aspect") && i + 1 < argc) {

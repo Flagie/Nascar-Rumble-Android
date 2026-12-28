@@ -351,7 +351,7 @@ public class LauncherActivity extends Activity {
         disc.setPadding(dp(16), dp(14), dp(16), dp(14));
         disc.addView(label(importing ? t("Importing disc image…", "Mengimpor disc image…")
                 : hasDisc() ? t("✓ Disc image ready", "✓ Disc image dimuat")
-                : t("No disc image yet (.bin, SLUS-01068)", "Belum ada disc image (.bin, SLUS-01068)"),
+                : t("No disc image yet (.bin / .iso, SLUS-01068)", "Belum ada disc image (.bin / .iso, SLUS-01068)"),
                 14, Color.WHITE));
         if (!hasDisc()) disc.addView(button(t("Select disc", "Pilih disc"), true, this::pick));
         right.addView(disc, stacked(-1, 10));
@@ -396,7 +396,7 @@ public class LauncherActivity extends Activity {
             runOnUiThread(() -> {
                 importing = false;
                 build();
-                if (!ok) Toast.makeText(this, t("Not a valid raw .bin image", "Bukan file .bin yang valid"),
+                if (!ok) Toast.makeText(this, t("Not a valid .bin or .iso image", "Bukan file .bin atau .iso yang valid"),
                         Toast.LENGTH_LONG).show();
             });
         }).start();
@@ -412,10 +412,14 @@ public class LauncherActivity extends Activity {
                 byte[] buf = new byte[1 << 20];
                 for (int n; (n = in.read(buf)) > 0; total += n) out.write(buf, 0, n);
             }
-            // sektor mentah PS1 selalu kelipatan 2352 byte
-            if (total == 0 || total % 2352 != 0 || !tmp.renameTo(new File(dir, "game.bin"))) return false;
+            // terima sektor mentah PS1 (2352 byte) atau ISO standar (2048 byte)
+            String trackMode;
+            if (total > 0 && total % 2352 == 0) trackMode = "MODE2/2352";
+            else if (total > 0 && total % 2048 == 0) trackMode = "MODE1/2048";
+            else return false;
+            if (!tmp.renameTo(new File(dir, "game.bin"))) return false;
             try (OutputStream cue = new FileOutputStream(new File(dir, "game.cue"))) {
-                cue.write("FILE \"game.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"
+                cue.write(("FILE \"game.bin\" BINARY\n  TRACK 01 " + trackMode + "\n    INDEX 01 00:00:00\n")
                         .getBytes(StandardCharsets.US_ASCII));
             }
             return true;
