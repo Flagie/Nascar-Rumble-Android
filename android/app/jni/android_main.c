@@ -459,7 +459,8 @@ int main(int argc, char **argv)
             if (h > 0 && nr_canvas_resize(&cv, 256, 32)) {
                 static int last_fps_int = -1, last_rev = -1;
                 int fps_int = (int)(fps + 0.5f);
-                if (fps_int != last_fps_int || info_rev != last_rev) {
+                /* jangan pakai perubahan di frame yang tidak ditampilkan (batas 30 FPS), nanti teks baru tidak pernah diunggah */
+                if ((!cap30 || (a.frame & 1) == 0) && (fps_int != last_fps_int || info_rev != last_rev)) {
                     nr_canvas_clear(&cv);
                     if (show_info) {
                         SDL_snprintf(text, sizeof(text), "%d FPS GPU", fps_int);

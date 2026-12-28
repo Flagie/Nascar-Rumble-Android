@@ -287,3 +287,4 @@ Add one line per change to this file: date (YYYY-MM-DD), who, what.
 - 2026-12-23 — Claude (claude-features-v2) — AMD FSR 1.0 / CAS audit: passes in AMD's order (colour before, screen effects after), RCAS noise detection and a noise floor for the console's dither; A/B numbers in docs/GRAPHICS.md; every Markdown file refreshed.
 - 2026-12-23 — Claude (claude-features-v2) — MSAA on the five GPU renderers and FXAA (own implementation) on every renderer; the other anti-aliasing methods assessed in docs/GRAPHICS.md.
 - 2026-12-27 — Antigravity, reviewed by Claude — Android GPU renderer speedups (tile dirty tracking, state caching, direct present, small FPS badge), faster console rasterizer, draw/VRAM-copy counters in the log (not yet measured on the phone).
+- 2026-12-28 — Claude — Android: launcher default 30 FPS; fixed GPU FPS overlay stuck at 0 with the 30 FPS limit (not yet tested on the phone).

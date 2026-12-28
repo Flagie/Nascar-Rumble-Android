@@ -64,7 +64,7 @@ public class GameActivity extends SDLActivity {
         int[] far = { 0, 8000, 4000, 2000 }; // Semua, Jauh, Sedang, Dekat
         a.add("--pgxp-far=" + far[p.getInt("pgxpfar", 2)]);
         if (p.getInt("info", 1) == 1) a.add("--info");
-        if (p.getInt("fps", 0) == 1) a.add("--fps=30");
+        if (p.getInt("fps", 1) == 1) a.add("--fps=30");
         if (p.getInt("color", 0) == 1) a.add("--true-color");
         if (p.getInt("dither", 1) == 0) a.add("--no-dither");
         if (p.getInt("smooth", 1) == 0) a.add("--sharp");

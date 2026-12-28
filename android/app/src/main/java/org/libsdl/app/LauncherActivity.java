@@ -213,7 +213,7 @@ public class LauncherActivity extends Activity {
             option(rows, t("Aspect ratio", "Rasio layar"), "aspect", 2, "4:3", "16:9", "20:9", "21:9");
             option(rows, t("Stretch to screen", "Stretch penuh"), "stretch", 1, off, on);
             option(rows, t("Smooth scaling", "Gambar halus"), "smooth", 1, off, on);
-            option(rows, t("FPS limit", "Batas FPS"), "fps", 0, "60 FPS", "30 FPS");
+            option(rows, t("FPS limit", "Batas FPS"), "fps", 1, "60 FPS", "30 FPS");
             option(rows, t("FPS", "FPS"), "info", 1, off, on);
         } else if (tab == 1) {
             option(rows, "Renderer", "gpu", 1, "CPU", "GPU (beta)");
