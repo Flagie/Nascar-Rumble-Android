@@ -327,6 +327,69 @@ public class LauncherActivity extends Activity {
         if (settings) { settings = false; build(); } else super.onBackPressed();
     }
 
+    /** Badge emas dengan kilau yang bergerak halus. */
+    private View goldBadge(String text) {
+        TextView badge = new TextView(this) {
+            private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Paint shine = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Matrix move = new android.graphics.Matrix();
+            private final android.graphics.RectF box = new android.graphics.RectF();
+            private android.graphics.LinearGradient band;
+            private android.animation.ValueAnimator anim;
+            private float phase;
+
+            @Override
+            protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+                super.onSizeChanged(w, h, oldW, oldH);
+                box.set(0, 0, w, h);
+                fill.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                        new int[] { 0xFFFFE9A0, 0xFFF2B632, 0xFFB9770E }, null,
+                        android.graphics.Shader.TileMode.CLAMP));
+                band = new android.graphics.LinearGradient(0, 0, w * 0.3f, h * 0.6f,
+                        new int[] { 0x00FFFFFF, 0xD0FFFFFF, 0x00FFFFFF }, null,
+                        android.graphics.Shader.TileMode.CLAMP);
+                shine.setShader(band);
+            }
+
+            @Override
+            protected void onDraw(android.graphics.Canvas c) {
+                c.drawRoundRect(box, dp(6), dp(6), fill);
+                // kilau lewat dari kiri ke kanan, lalu jeda sebentar
+                move.setTranslate(-getWidth() * 0.4f + phase * getWidth() * 2.2f, 0);
+                band.setLocalMatrix(move);
+                c.drawRoundRect(box, dp(6), dp(6), shine);
+                super.onDraw(c);
+            }
+
+            @Override
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                anim.setDuration(2400);
+                anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                anim.setInterpolator(new android.view.animation.LinearInterpolator());
+                anim.addUpdateListener(a -> {
+                    phase = (float) a.getAnimatedValue();
+                    invalidate();
+                });
+                anim.start();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                if (anim != null) anim.cancel();
+                super.onDetachedFromWindow();
+            }
+        };
+        badge.setText(text);
+        badge.setTextSize(14);
+        badge.setTextColor(0xFF2A1A00);
+        badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC);
+        badge.setLetterSpacing(0.08f);
+        badge.setPadding(dp(14), dp(5), dp(16), dp(5));
+        return badge;
+    }
+
     private void build() {
         if (settings) { buildSettings(); return; }
         LinearLayout left = column();
@@ -335,7 +398,7 @@ public class LauncherActivity extends Activity {
         TextView title = label("NASCAR RUMBLE", 34, RumbleUi.ACCENT);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC);
         left.addView(title, stacked(-1, 2));
-        left.addView(label(t("Mod by Flagie", "Mod oleh Flagie"), 14, Color.LTGRAY), stacked(-1, 18));
+        left.addView(goldBadge("PORT FROM FLAGIE"), stacked(-2, 18));
         if (hasDisc()) menu(left, t("PLAY", "MAIN"), true, () -> startActivity(new Intent(this, GameActivity.class)));
         menu(left, t("Settings", "Pengaturan"), false, () -> { settings = true; build(); });
         menu(left, t("Edit touch buttons", "Atur posisi tombol sentuh"), false,
@@ -347,15 +410,16 @@ public class LauncherActivity extends Activity {
         LinearLayout right = column();
         right.setGravity(Gravity.BOTTOM);
         right.setPadding(0, dp(16), dp(48), dp(16));
-        LinearLayout disc = column();
-        disc.setBackgroundColor(PANEL);
-        disc.setPadding(dp(16), dp(14), dp(16), dp(14));
-        disc.addView(label(importing ? t("Importing disc image…", "Mengimpor disc image…")
-                : hasDisc() ? t("✓ Disc image ready", "✓ Disc image dimuat")
-                : t("No disc image yet (.bin / .iso, SLUS-01068)", "Belum ada disc image (.bin / .iso, SLUS-01068)"),
-                14, Color.WHITE));
-        if (!hasDisc()) disc.addView(button(t("Select disc", "Pilih disc"), true, this::pick));
-        right.addView(disc, stacked(-1, 10));
+        if (importing || !hasDisc()) {
+            LinearLayout disc = column();
+            disc.setBackgroundColor(PANEL);
+            disc.setPadding(dp(16), dp(14), dp(16), dp(14));
+            disc.addView(label(importing ? t("Importing disc image…", "Mengimpor disc image…")
+                    : t("No disc image yet (.bin / .iso, SLUS-01068)", "Belum ada disc image (.bin / .iso, SLUS-01068)"),
+                    14, Color.WHITE));
+            if (!hasDisc()) disc.addView(button(t("Select disc", "Pilih disc"), true, this::pick));
+            right.addView(disc, stacked(-1, 10));
+        }
         TextView ver = label(t("Version ", "Versi ") + version(), 12, Color.GRAY);
         ver.setGravity(Gravity.END);
         right.addView(ver, stacked(-1, 0));
