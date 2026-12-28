@@ -365,7 +365,7 @@ public class LauncherActivity extends Activity {
         // latar penuh; bagian kiri digelapkan supaya tulisan tetap terbaca
         android.widget.FrameLayout home = new android.widget.FrameLayout(this);
         android.widget.ImageView cover = new android.widget.ImageView(this);
-        cover.setImageResource(getResources().getIdentifier("cover", "drawable", getPackageName()));
+        cover.setImageResource(getResources().getIdentifier("launcher_bg", "drawable", getPackageName()));
         cover.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         home.addView(cover, new android.widget.FrameLayout.LayoutParams(-1, -1));
         View shade = new View(this);

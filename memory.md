@@ -289,3 +289,4 @@ Add one line per change to this file: date (YYYY-MM-DD), who, what.
 - 2026-12-27 — Antigravity, reviewed by Claude — Android GPU renderer speedups (tile dirty tracking, state caching, direct present, small FPS badge), faster console rasterizer, draw/VRAM-copy counters in the log (not yet measured on the phone).
 - 2026-12-28 — Claude — Android: launcher default 30 FPS; fixed GPU FPS overlay stuck at 0 with the 30 FPS limit (not yet tested on the phone).
 - 2026-12-28 — Claude — Android launcher defaults: 3x, 16:9, stretch, smooth, 30 fps, GPU, PGXP light near, dithering (not yet tested on the phone).
+- 2026-12-29 — Claude — Android: new app icon (transparent PNG) and launcher background launcher_bg.png from the owner's images; cover.jpg is now unused.
