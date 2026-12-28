@@ -132,6 +132,8 @@ static u16 read_touch(int w, int h)
 }
 #endif
 
+static int stick_dead = 6000; /* diatur dari tab Kontrol */
+
 static u16 read_gamepad(SDL_Gamepad *g)
 {
     static const struct { SDL_GamepadButton s; u16 bit; } map[] = {
@@ -150,10 +152,10 @@ static u16 read_gamepad(SDL_Gamepad *g)
         if (SDL_GetGamepadButton(g, map[i].s)) m |= map[i].bit;
     x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX);
     y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
-    if (x < -6000) m |= PAD_LEFT;
-    if (x > 6000) m |= PAD_RIGHT;
-    if (y < -6000) m |= PAD_UP;
-    if (y > 6000) m |= PAD_DOWN;
+    if (x < -stick_dead) m |= PAD_LEFT;
+    if (x > stick_dead) m |= PAD_RIGHT;
+    if (y < -stick_dead) m |= PAD_UP;
+    if (y > stick_dead) m |= PAD_DOWN;
     if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 8000) m |= PAD_L2;
     if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 8000) m |= PAD_R2;
     return m;
@@ -340,6 +342,7 @@ int main(int argc, char **argv)
         if (!SDL_strcmp(argv[i], "--sharp")) sharp = true; /* khusus Android */
         else if (!SDL_strcmp(argv[i], "--stretch")) stretch = true;
         else if (!SDL_strcmp(argv[i], "--wide-hud")) widehud = true;
+        else if (!SDL_strncmp(argv[i], "--stick=", 8)) stick_dead = SDL_atoi(argv[i] + 8);
         else if (!SDL_strcmp(argv[i], "--info")) show_info = true;
         else if (!SDL_strcmp(argv[i], "--pgxp-light")) nr_pgxp_light = true;
         else if (!SDL_strncmp(argv[i], "--pgxp-far=", 11)) nr_pgxp_far = (float)SDL_atoi(argv[i] + 11);

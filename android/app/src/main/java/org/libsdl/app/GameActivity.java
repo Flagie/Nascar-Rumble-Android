@@ -55,6 +55,7 @@ public class GameActivity extends SDLActivity {
         }
         if (p.getInt("stretch", 1) == 1) a.add("--stretch");
         if (p.getInt("widehud", 1) == 1) a.add("--wide-hud");
+        a.add("--stick=" + stickDead());
         a.add("--internal-res");
         a.add(String.valueOf(p.getInt("res", 2) + 1));
         a.add("--filter");
@@ -118,6 +119,44 @@ public class GameActivity extends SDLActivity {
         return null;
     }
 
+    /* Mod: HP bergetar setiap tombol gamepad ditekan. */
+    private int padAxes;
+
+    /** Batas gerak analog sebelum terbaca: Rendah, Sedang, Tinggi, Sangat tinggi. */
+    private int stickDead() {
+        int[] dead = { 16000, 10000, 6000, 3000 };
+        return dead[getSharedPreferences("gfx", MODE_PRIVATE).getInt("sens", 2)];
+    }
+
+    private void padBuzz() {
+        if (getSharedPreferences("gfx", MODE_PRIVATE).getInt("padvibe", 0) == 1) {
+            RumbleTouchOverlay.buzz(this);
+        }
+    }
+
+    /** Analog kiri, D-pad (hat) dan pelatuk datang sebagai sumbu, bukan tombol. */
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+                && e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+            float x = e.getAxisValue(android.view.MotionEvent.AXIS_X);
+            float y = e.getAxisValue(android.view.MotionEvent.AXIS_Y);
+            float hx = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X);
+            float hy = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y);
+            float lt = Math.max(e.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER),
+                    e.getAxisValue(android.view.MotionEvent.AXIS_BRAKE));
+            float rt = Math.max(e.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER),
+                    e.getAxisValue(android.view.MotionEvent.AXIS_GAS));
+            float d = stickDead() / 32767f;
+            int now = (x < -d || hx < -0.5f ? 1 : 0) | (x > d || hx > 0.5f ? 2 : 0)
+                    | (y < -d || hy < -0.5f ? 4 : 0) | (y > d || hy > 0.5f ? 8 : 0)
+                    | (lt > 0.3f ? 16 : 0) | (rt > 0.3f ? 32 : 0);
+            if ((now & ~padAxes) != 0) padBuzz(); // hanya saat arah baru ditekan
+            padAxes = now;
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         boolean pad = (e.getSource() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
@@ -130,6 +169,12 @@ public class GameActivity extends SDLActivity {
                 exitDialog.show();
             }
             return true;
+        }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0
+                && (KeyEvent.isGamepadButton(e.getKeyCode())
+                        || (pad && e.getKeyCode() >= KeyEvent.KEYCODE_DPAD_UP
+                                && e.getKeyCode() <= KeyEvent.KEYCODE_DPAD_RIGHT))) {
+            padBuzz();
         }
         return super.dispatchKeyEvent(RumbleGamepadMapping.remap(this, e));
     }
