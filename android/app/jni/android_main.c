@@ -28,6 +28,7 @@ extern float nr_pgxp_far;         /* src/psx/gpu.c */
 extern bool nr_gpu_skip_sw;      /* src/psx/gpu.c */
 static float wide_ar = 16.0f / 9.0f;
 static bool stretch;
+static bool widehud; /* HUD balapan menempel ke tepi layar */
 
 #define FPS (53693175.0 / (3413.0 * 263.0))
 
@@ -338,6 +339,7 @@ int main(int argc, char **argv)
     for (i = 1; i < argc && nargs < 24; i++) {
         if (!SDL_strcmp(argv[i], "--sharp")) sharp = true; /* khusus Android */
         else if (!SDL_strcmp(argv[i], "--stretch")) stretch = true;
+        else if (!SDL_strcmp(argv[i], "--wide-hud")) widehud = true;
         else if (!SDL_strcmp(argv[i], "--info")) show_info = true;
         else if (!SDL_strcmp(argv[i], "--pgxp-light")) nr_pgxp_light = true;
         else if (!SDL_strncmp(argv[i], "--pgxp-far=", 11)) nr_pgxp_far = (float)SDL_atoi(argv[i] + 11);
@@ -362,6 +364,7 @@ int main(int argc, char **argv)
         return 1;
     }
     /* pasang setelan gambar: tanpa ini resolusi, widescreen, PGXP, dll. diabaikan */
+    nr_ws_hud_edges = widehud; /* tab Modifikasi */
     if (gpu) {
         /* renderer GPU (OpenGL ES 3): menggantikan SDL_Renderer di jendela ini */
         char err[700] = "";
@@ -371,7 +374,6 @@ int main(int argc, char **argv)
         if (sharp) a.opt.gfx.scaling = GFX_SCALE_NEAREST;
         nr_video_stretch = stretch;
         nr_ws_menu_stretch = stretch;
-        nr_ws_hud_edges = true;
         nr_video_wide_ar = a.opt.gfx.widescreen ? wide_ar : 0.0f;
         nr_vb_opengl_create(&vb);
         if (vb.init(&vb, win, &a.opt.gfx, err, sizeof(err))) {

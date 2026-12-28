@@ -196,7 +196,8 @@ public class LauncherActivity extends Activity {
         page.addView(header, stacked(-1, 8));
 
         LinearLayout tabs = column(), rows = column();
-        String[] names = { t("Display", "Tampilan"), t("Graphics", "Grafis"), t("Controls", "Kontrol"), "Data" };
+        String[] names = { t("Display", "Tampilan"), t("Graphics", "Grafis"), t("Controls", "Kontrol"),
+                t("Mods", "Modifikasi"), "Data" };
         for (int i = 0; i < names.length; i++) {
             final int n = i;
             Button b = button(names[i], tab == i, () -> { tab = n; build(); });
@@ -236,6 +237,8 @@ public class LauncherActivity extends Activity {
                 RumbleTouchOverlay.buzz(this);
                 build();
             });
+        } else if (tab == 3) {
+            option(rows, t("Widescreen race HUD", "HUD balapan widescreen"), "widehud", 1, off, on);
         } else {
             action(rows, "Save game", t("Export", "Ekspor"), () -> create(SAVE_OUT, "memcard1.mcd"));
             action(rows, "Save game", t("Import", "Impor"), this::confirmImport);
