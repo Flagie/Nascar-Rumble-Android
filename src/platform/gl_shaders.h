@@ -276,7 +276,7 @@ static const char k_glsl_fs_prim_fbf[] =
 "  uint fl = uint(v_fl.y);\n"
 "  bool textured = (fl & 1u) != 0u, raw = (fl & 2u) != 0u, semi = (fl & 4u) != 0u, dith = (fl & 8u) != 0u;\n"
 "  bool sprite = (fl & 16u) != 0u, filt = (fl & 32u) != 0u, setm = (fl & 64u) != 0u;\n"
-"  if ((fl & 128u) != 0u && texelFetch(t0, ivec2(floor(fragpos())), 0).a > 0.5) discard;\n"
+"  if ((fl & 128u) != 0u && o_col.a > 0.5) discard;\n"
 "  vec3 c; float stp = 0.0;\n"
 "  if (textured) {\n"
 "    vec4 t;\n"

@@ -34,7 +34,7 @@ static const char *const k_key_default[NR_PS_BUTTONS] = {
     "Up", "Down", "Left", "Right", "Z", "X", "A", "S", "Q", "W", "E", "R", "Return", "Space"
 };
 
-#define AXIS_ON 16000
+#define AXIS_ON 7000
 
 /* ------------------------------------------------------------ devices */
 

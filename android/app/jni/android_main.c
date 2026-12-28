@@ -142,15 +142,18 @@ static u16 read_gamepad(SDL_Gamepad *g)
     };
     u16 m = 0;
     int i;
-    Sint16 x;
+    Sint16 x, y;
     if (!g) return 0;
     for (i = 0; i < (int)SDL_arraysize(map); i++)
         if (SDL_GetGamepadButton(g, map[i].s)) m |= map[i].bit;
     x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX);
-    if (x < -12000) m |= PAD_LEFT;
-    if (x > 12000) m |= PAD_RIGHT;
-    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 12000) m |= PAD_L2;
-    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 12000) m |= PAD_R2;
+    y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
+    if (x < -6000) m |= PAD_LEFT;
+    if (x > 6000) m |= PAD_RIGHT;
+    if (y < -6000) m |= PAD_UP;
+    if (y > 6000) m |= PAD_DOWN;
+    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 8000) m |= PAD_L2;
+    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 8000) m |= PAD_R2;
     return m;
 }
 
