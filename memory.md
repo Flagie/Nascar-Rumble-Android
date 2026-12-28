@@ -293,3 +293,4 @@ Add one line per change to this file: date (YYYY-MM-DD), who, what.
 - 2026-12-29 — Claude — Android: added "Swap A/B and X/Y" option in Controls, off by default (not yet tested on the phone).
 - 2026-12-29 — Claude — Android launcher: animated gold "PORT FROM FLAGIE" badge replaces "Mod by Flagie"; "Disc image ready" box hidden (not yet tested on the phone).
 - 2026-12-29 — Claude — Android: FPS overlay shows only "N FPS" unless debug log is on; resolution options up to 6x (not yet tested on the phone).
+- 2026-12-29 — Claude — Android: widescreen HUD anchored to left/right edges; FPS text moved right (not yet tested on the phone).

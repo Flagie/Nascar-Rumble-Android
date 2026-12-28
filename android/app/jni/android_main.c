@@ -21,6 +21,7 @@
 #include "ui/font.h"
 
 extern bool nr_ws_menu_stretch;
+extern bool nr_ws_hud_edges;
 extern int nr_ws_num, nr_ws_den; /* src/psx/gpu.c */
 extern bool nr_pgxp_light;        /* src/psx/gpu.c */
 extern float nr_pgxp_far;         /* src/psx/gpu.c */
@@ -195,11 +196,11 @@ static void draw(SDL_Renderer *ren, SDL_Texture *tex, int pw, int ph, bool wide,
     SDL_SetRenderScale(ren, h / 360.0f, h / 360.0f);
     if (show_info) {
         if (info_full) {
-            SDL_RenderDebugTextFormat(ren, 12, 4, "%.0f FPS %s", fps, SDL_GetRendererName(ren)); /* pojok kiri atas */
-            SDL_RenderDebugText(ren, 12, 14, info_cfg);
-            SDL_RenderDebugText(ren, 12, 24, info_perf);
+            SDL_RenderDebugTextFormat(ren, 117, 4, "%.0f FPS %s", fps, SDL_GetRendererName(ren)); /* pojok kiri atas */
+            SDL_RenderDebugText(ren, 117, 14, info_cfg);
+            SDL_RenderDebugText(ren, 117, 24, info_perf);
         } else {
-            SDL_RenderDebugTextFormat(ren, 12, 4, "%.0f FPS", fps);
+            SDL_RenderDebugTextFormat(ren, 117, 4, "%.0f FPS", fps);
         }
     }
     SDL_SetRenderScale(ren, 1, 1);
@@ -370,6 +371,7 @@ int main(int argc, char **argv)
         if (sharp) a.opt.gfx.scaling = GFX_SCALE_NEAREST;
         nr_video_stretch = stretch;
         nr_ws_menu_stretch = stretch;
+        nr_ws_hud_edges = true;
         nr_video_wide_ar = a.opt.gfx.widescreen ? wide_ar : 0.0f;
         nr_vb_opengl_create(&vb);
         if (vb.init(&vb, win, &a.opt.gfx, err, sizeof(err))) {
@@ -482,7 +484,7 @@ int main(int argc, char **argv)
                     pr.overlay_unchanged = true;
                 }
                 pr.overlay = &cv;
-                pr.overlay_x = (12 * h) / 360;
+                pr.overlay_x = (117 * h) / 360; /* digeser sekitar 2 cm ke kanan */
                 pr.overlay_y = (4 * h) / 360;
                 pr.overlay_w = (256 * h) / 360;
                 pr.overlay_h = (32 * h) / 360;

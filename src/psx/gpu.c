@@ -584,6 +584,7 @@ static void pgxp_line_end(psx_gpu *g, nr_rvtx *o, const vtx *v)
 /* lebar tampilan bisa diatur frontend: 3/4 = 16:9, 3/5 = 20:9, 4/7 = 21:9 */
 int nr_ws_num = 3, nr_ws_den = 4;
 bool nr_ws_menu_stretch = false; /* Stretch penuh: menu ber-3D jangan disempitkan */
+bool nr_ws_hud_edges = false;    /* HUD kiri/kanan dirapatkan ke tepi layar */
 #define NR_WS_NUM ((float)nr_ws_num)
 #define NR_WS_DEN ((float)nr_ws_den)
 #define NR_WS_MIN_3D 16u /* projected triangles that make a frame 3D */
@@ -729,7 +730,15 @@ static void pgxp_sort_frame(psx_gpu *g, nr_rlist *l)
             }
             /* a backdrop or a fade covers the whole width: keep it */
             if (hi - lo >= width * 0.9f) continue;
-            ws_narrow(r->v, n, (float)r->clip_x1 + width * 0.5f);
+            {
+                float anchor = (float)r->clip_x1 + width * 0.5f;
+                if (nr_ws_hud_edges) {
+                    /* peta, posisi, lap: bagian kiri. Spidometer: bagian kanan. */
+                    if (hi <= (float)r->clip_x1 + width * 0.32f) anchor = (float)r->clip_x1;
+                    else if (lo >= (float)r->clip_x1 + width * 0.68f) anchor = (float)r->clip_x1 + width;
+                }
+                ws_narrow(r->v, n, anchor);
+            }
             r->flags |= RF_PRECISE;
             for (k = 0; k < n; k++) r->v[k].fw = 0.0f;
             c->ws_hud++;
