@@ -228,6 +228,7 @@ public class LauncherActivity extends Activity {
         } else if (tab == 2) {
             action(rows, t("Gamepad mapping", "Mapping gamepad"), t("Set", "Atur"),
                     () -> RumbleGamepadMapping.show(this));
+            option(rows, t("Swap A/B and X/Y", "Tukar A/B dan X/Y"), "swap", 0, off, on);
             String[] levels = { off, t("Light", "Ringan"), t("Medium", "Sedang"), t("Strong", "Kuat") };
             int now = RumbleTouchOverlay.hapticLevel(this);
             action(rows, t("Button vibration", "Getar tombol"), levels[now], () -> {

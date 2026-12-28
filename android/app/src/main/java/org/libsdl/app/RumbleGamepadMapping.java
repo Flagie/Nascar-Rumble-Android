@@ -33,12 +33,26 @@ final class RumbleGamepadMapping {
         }
         int code = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getInt("k" + e.getKeyCode(), e.getKeyCode());
+        if (context.getSharedPreferences("gfx", Context.MODE_PRIVATE).getInt("swap", 0) == 1) {
+            code = swapped(code);
+        }
         if (code == e.getKeyCode()) {
             return e;
         }
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), code,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(),
                 e.getFlags(), e.getSource());
+    }
+
+    /** Tukar A/B dan X/Y, diterapkan setelah mapping pengguna. */
+    private static int swapped(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return KeyEvent.KEYCODE_BUTTON_B;
+            case KeyEvent.KEYCODE_BUTTON_B: return KeyEvent.KEYCODE_BUTTON_A;
+            case KeyEvent.KEYCODE_BUTTON_X: return KeyEvent.KEYCODE_BUTTON_Y;
+            case KeyEvent.KEYCODE_BUTTON_Y: return KeyEvent.KEYCODE_BUTTON_X;
+            default: return code;
+        }
     }
 
     static void show(Activity activity) {
