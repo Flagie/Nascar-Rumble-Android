@@ -25,9 +25,39 @@ public class LauncherActivity extends Activity {
     private int tab;
     private static final int SAVE_OUT = 2, SAVE_IN = 3, LOG_OUT = 4;
 
+    private static boolean hasGamepad() {
+        for (int id : android.view.InputDevice.getDeviceIds()) {
+            android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && (d.getSources() & android.view.InputDevice.SOURCE_GAMEPAD)
+                    == android.view.InputDevice.SOURCE_GAMEPAD) return true;
+        }
+        return false;
+    }
+
+    /** Gamepad disambung atau dicabut: gambar ulang tab Kontrol. */
+    private final android.hardware.input.InputManager.InputDeviceListener padListener =
+            new android.hardware.input.InputManager.InputDeviceListener() {
+                @Override public void onInputDeviceAdded(int id) { padChanged(); }
+                @Override public void onInputDeviceRemoved(int id) { padChanged(); }
+                @Override public void onInputDeviceChanged(int id) { }
+            };
+
+    private void padChanged() {
+        if (settings && tab == 2) build();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE))
+                .unregisterInputDeviceListener(padListener);
+        super.onDestroy();
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE))
+                .registerInputDeviceListener(padListener, null);
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes(); // pakai area kamera juga
         lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(lp);
@@ -227,12 +257,16 @@ public class LauncherActivity extends Activity {
             option(rows, "True color", "color", 0, off, on);
             option(rows, "Dithering", "dither", 1, off, on);
         } else if (tab == 2) {
-            action(rows, t("Gamepad mapping", "Mapping gamepad"), t("Set", "Atur"),
-                    () -> RumbleGamepadMapping.show(this));
-            option(rows, t("Vibrate on gamepad press", "Getar saat tekan gamepad"), "padvibe", 0, off, on);
-            option(rows, t("Analog sensitivity", "Sensitivitas analog"), "sens", 2,
+            if (hasGamepad()) { // hanya muncul kalau gamepad tersambung
+                action(rows, t("Gamepad mapping", "Mapping gamepad"), t("Set", "Atur"),
+                        () -> RumbleGamepadMapping.show(this));
+                option(rows, t("Vibrate on gamepad press", "Getar saat tekan gamepad"), "padvibe", 0, off, on);
+                option(rows, t("Gamepad analog sensitivity", "Sensitivitas analog gamepad"), "sens", 2,
+                        t("Low", "Rendah"), t("Medium", "Sedang"), t("High", "Tinggi"), t("Max", "Maksimal"));
+                option(rows, t("Swap A/B and X/Y", "Tukar A/B dan X/Y"), "swap", 0, off, on);
+            }
+            option(rows, t("Touch stick sensitivity", "Sensitivitas stik sentuh"), "tsens", 1,
                     t("Low", "Rendah"), t("Medium", "Sedang"), t("High", "Tinggi"), t("Max", "Maksimal"));
-            option(rows, t("Swap A/B and X/Y", "Tukar A/B dan X/Y"), "swap", 0, off, on);
             String[] levels = { off, t("Light", "Ringan"), t("Medium", "Sedang"), t("Strong", "Kuat") };
             int now = RumbleTouchOverlay.hapticLevel(this);
             action(rows, t("Button vibration", "Getar tombol"), levels[now], () -> {

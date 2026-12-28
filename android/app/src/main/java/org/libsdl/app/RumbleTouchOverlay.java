@@ -738,7 +738,10 @@ public class RumbleTouchOverlay extends View {
 
             // Also drive the d-pad: menus read it, and it is the path both
             // steering modes already go through.
-            final float dead = 0.45f;
+            // Sensitivitas stik sentuh: Rendah, Sedang (bawaan), Tinggi, Maksimal
+            final float[] deads = { 0.65f, 0.45f, 0.30f, 0.18f };
+            final float dead = deads[getContext()
+                    .getSharedPreferences("gfx", Context.MODE_PRIVATE).getInt("tsens", 1)];
             if (nx < -dead) mask &= ~BTN_LEFT;
             if (nx >  dead) mask &= ~BTN_RIGHT;
             if (ny < -dead) mask &= ~BTN_UP;
