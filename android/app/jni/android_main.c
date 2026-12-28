@@ -159,6 +159,7 @@ static u16 read_gamepad(SDL_Gamepad *g)
 
 /* "Info di layar": baris pengaturan dan baris performa */
 static bool show_info;
+static bool info_full; /* rincian hanya saat Log debug = On */
 static char info_cfg[40], info_perf[40];
 static int info_rev;
 
@@ -193,9 +194,13 @@ static void draw(SDL_Renderer *ren, SDL_Texture *tex, int pw, int ph, bool wide,
     SDL_SetRenderDrawColor(ren, 255, 255, 255, 200);
     SDL_SetRenderScale(ren, h / 360.0f, h / 360.0f);
     if (show_info) {
-        SDL_RenderDebugTextFormat(ren, 12, 4, "%.0f FPS %s", fps, SDL_GetRendererName(ren)); /* pojok kiri atas */
-        SDL_RenderDebugText(ren, 12, 14, info_cfg);
-        SDL_RenderDebugText(ren, 12, 24, info_perf);
+        if (info_full) {
+            SDL_RenderDebugTextFormat(ren, 12, 4, "%.0f FPS %s", fps, SDL_GetRendererName(ren)); /* pojok kiri atas */
+            SDL_RenderDebugText(ren, 12, 14, info_cfg);
+            SDL_RenderDebugText(ren, 12, 24, info_perf);
+        } else {
+            SDL_RenderDebugTextFormat(ren, 12, 4, "%.0f FPS", fps);
+        }
     }
     SDL_SetRenderScale(ren, 1, 1);
     SDL_RenderPresent(ren);
@@ -325,7 +330,7 @@ int main(int argc, char **argv)
     nr_paths_init();
     /* log ke file hanya kalau Log debug = On di launcher */
     for (i = 1; i < argc; i++)
-        if (!SDL_strcmp(argv[i], "--log")) nr_log_set_file(logf);
+        if (!SDL_strcmp(argv[i], "--log")) { nr_log_set_file(logf); info_full = true; }
     NR_INFO("render", "display API: %s", SDL_GetRendererName(ren));
     nr_options_default(&a.opt);
     args[0] = "nrengine"; args[1] = disc;
@@ -463,10 +468,12 @@ int main(int argc, char **argv)
                 if ((!cap30 || (a.frame & 1) == 0) && (fps_int != last_fps_int || info_rev != last_rev)) {
                     nr_canvas_clear(&cv);
                     if (show_info) {
-                        SDL_snprintf(text, sizeof(text), "%d FPS GPU", fps_int);
+                        SDL_snprintf(text, sizeof(text), info_full ? "%d FPS GPU" : "%d FPS", fps_int);
                         nr_canvas_text(&cv, 0, 0, 1, 0xFFFFFFFFu, text);
-                        nr_canvas_text(&cv, 0, 11, 1, 0xFFFFFFFFu, info_cfg);
-                        nr_canvas_text(&cv, 0, 22, 1, 0xFFFFFFFFu, info_perf);
+                        if (info_full) {
+                            nr_canvas_text(&cv, 0, 11, 1, 0xFFFFFFFFu, info_cfg);
+                            nr_canvas_text(&cv, 0, 22, 1, 0xFFFFFFFFu, info_perf);
+                        }
                     }
                     last_fps_int = fps_int;
                     last_rev = info_rev;
