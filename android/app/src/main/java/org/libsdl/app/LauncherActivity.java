@@ -209,12 +209,14 @@ public class LauncherActivity extends Activity {
                 RumbleUi.setIndonesian(this, !RumbleUi.indonesian(this));
                 build();
             });
-            option(rows, t("Resolution", "Resolusi"), "res", 0, "1x", "2x", "3x", "4x");
+            option(rows, t("Resolution", "Resolusi"), "res", 1, "1x", "2x", "3x", "4x");
             option(rows, t("Aspect ratio", "Rasio layar"), "aspect", 2, "4:3", "16:9", "20:9", "21:9");
-            option(rows, t("Stretch to screen", "Stretch penuh"), "stretch", 0, off, on);
+            option(rows, t("Stretch to screen", "Stretch penuh"), "stretch", 1, off, on);
             option(rows, t("Smooth scaling", "Gambar halus"), "smooth", 1, off, on);
+            option(rows, t("FPS limit", "Batas FPS"), "fps", 0, "60 FPS", "30 FPS");
+            option(rows, t("FPS", "FPS"), "info", 1, off, on);
         } else if (tab == 1) {
-            option(rows, "Renderer", "gpu", 0, "CPU", "GPU (beta)");
+            option(rows, "Renderer", "gpu", 1, "CPU", "GPU (beta)");
             // Display API (Vulkan) hidden until a native Vulkan backend exists; OpenGL ES 3.2 is locked at 60 FPS.
             option(rows, t("Texture filter", "Filter tekstur"), "filter", 0, off, "1", "2");
             option(rows, "Anti-aliasing", "aa", 0, off, "2x", "4x");
@@ -237,7 +239,6 @@ public class LauncherActivity extends Activity {
             action(rows, "Save game", t("Export", "Ekspor"), () -> create(SAVE_OUT, "memcard1.mcd"));
             action(rows, "Save game", t("Import", "Impor"), this::confirmImport);
             action(rows, "Disc image", t("Replace", "Ganti"), this::pick);
-            option(rows, t("On-screen info", "Info di layar"), "info", 0, off, on);
             boolean logOn = getSharedPreferences("rumble", MODE_PRIVATE).getInt("debug_log", 0) != 0;
             action(rows, t("Debug log", "Log debug"), logOn ? on : off, () -> {
                 getSharedPreferences("rumble", MODE_PRIVATE).edit().putInt("debug_log", logOn ? 0 : 1).apply();
