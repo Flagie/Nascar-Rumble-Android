@@ -1,4 +1,5 @@
 /* Machine glue: creation, reset, scheduler, interrupt controller, frame loop. */
+#include "common/prof.h"
 #include "psx.h"
 
 #include <stdio.h>
@@ -107,7 +108,7 @@ void psx_unschedule(psx *p, int ev)
     psx_update_next_event(p);
 }
 
-void psx_dispatch(psx *p)
+static void psx_dispatch_body(psx *p)
 {
     int i;
     bool any = true;
@@ -135,6 +136,11 @@ void psx_dispatch(psx *p)
         }
     }
     psx_update_next_event(p);
+}
+
+void psx_dispatch(psx *p)
+{
+    NR_PROF(NR_P_EVENT, psx_dispatch_body(p));
 }
 
 /* A routine that touches only RAM, scratchpad and the GTE may keep running

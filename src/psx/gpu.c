@@ -20,6 +20,7 @@
 #include "common/prof.h"
 
 uint64_t nr_prof_gpu, nr_prof_spu, nr_prof_swr;
+int nr_prof_tag;
 bool nr_gpu_skip_sw = false; /* skip software rasterization when GPU replay is active */
 bool nr_pgxp_light = false;
 float nr_pgxp_far = 0.0f;       /* PGXP only up to this depth; 0 = everywhere */
@@ -1299,7 +1300,7 @@ void gpu_write_gp0(psx *p, u32 v)
     if (g->cmd_len >= g->cmd_need) {
         {
             uint64_t t = nr_prof_now();
-            exec_cmd(p);
+            NR_PROF(NR_P_GPU, exec_cmd(p));
             nr_prof_gpu += nr_prof_now() - t;
         }
         g->cmd_len = 0;

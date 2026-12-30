@@ -13,6 +13,7 @@
  * track and no XA audio sector); they serve other discs and the tests.
  * Approximations: seek times; XA resampled linearly to 44100 Hz (the drive
  * uses a 6x interpolation filter). */
+#include "common/prof.h"
 #include "psx.h"
 
 #include <stdio.h>
@@ -215,7 +216,8 @@ static u8 hsts(psx *p)
 static u8 cdrom_read_i(psx *p, u32 reg);
 u8 cdrom_read(psx *p, u32 reg)
 {
-    u8 v = cdrom_read_i(p, reg);
+    u8 v;
+    NR_PROF(NR_P_CDROM, v = cdrom_read_i(p, reg));
     NR_TRACE("cdio", "R %u (idx %u) -> %02X pc=%08X", reg, p->cd.index, v, p->cpu.cur_pc);
     return v;
 }
@@ -264,7 +266,7 @@ static void ack_irq(psx *p, u8 v)
 
 static void exec_command(psx *p);
 
-void cdrom_write(psx *p, u32 reg, u8 v)
+static void cdrom_write_body(psx *p, u32 reg, u8 v)
 {
     psx_cdrom *c = &p->cd;
     NR_TRACE("cdio", "W %u (idx %u) <- %02X pc=%08X", reg, c->index, v, p->cpu.cur_pc);
@@ -306,6 +308,11 @@ void cdrom_write(psx *p, u32 reg, u8 v)
         break;
     default: break;
     }
+}
+
+void cdrom_write(psx *p, u32 reg, u8 v)
+{
+    NR_PROF(NR_P_CDROM, cdrom_write_body(p, reg, v));
 }
 
 static void start_read(psx *p)
@@ -530,7 +537,7 @@ static void exec_command(psx *p)
     }
 }
 
-void cdrom_event(psx *p)
+static void cdrom_event_body(psx *p)
 {
     psx_cdrom *c = &p->cd;
     if (c->cmd_stage == STG_FIRST) {
@@ -553,6 +560,11 @@ void cdrom_event(psx *p)
         if (c->cmd == 0x15 || c->cmd == 0x16) { c->seeking = false; c->stat &= (u8)~ST_SEEK; }
         set_response(p, c->resp2_irq, c->resp2, c->nresp2);
     }
+}
+
+void cdrom_event(psx *p)
+{
+    NR_PROF(NR_P_CDROM, cdrom_event_body(p));
 }
 
 static void deliver_pending_sector(psx *p)
@@ -613,7 +625,7 @@ static void play_event(psx *p)
     psx_schedule_periodic(p, EV_CDROM_READ, c->read_period);
 }
 
-void cdrom_read_event(psx *p)
+static void cdrom_read_event_body(psx *p)
 {
     psx_cdrom *c = &p->cd;
     u8 raw[2352];
@@ -652,6 +664,11 @@ void cdrom_read_event(psx *p)
         set_response(p, 1, r, 1);
     }
     psx_schedule_periodic(p, EV_CDROM_READ, c->read_period);
+}
+
+void cdrom_read_event(psx *p)
+{
+    NR_PROF(NR_P_CDROM, cdrom_read_event_body(p));
 }
 
 u32 cdrom_dma_read(psx *p)

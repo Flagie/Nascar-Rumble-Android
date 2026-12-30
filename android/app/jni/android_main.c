@@ -28,6 +28,47 @@
 #include "dbg_framestats.h"
 
 extern bool nr_ws_menu_stretch;
+
+#ifdef __ANDROID__
+#include <pthread.h>
+#include <time.h>
+static const char *const prof_name[NR_P_COUNT] = {
+    "", "lain", "cpu-interpreter", "native", "gte", "bus-io", "dma", "cdrom", "mdec", "event", "gambar-konsol", "suara", "render-software"
+};
+static unsigned prof_hits[NR_P_COUNT];
+static int prof_run;
+static pthread_t prof_thread;
+/* cuplik tiap 0,4-0,6 ms (diacak supaya tidak sinkron dengan irama game) */
+static void *prof_sampler(void *arg)
+{
+    unsigned seed = 1;
+    (void)arg;
+    while (__atomic_load_n(&prof_run, __ATOMIC_RELAXED)) {
+        struct timespec ts = { 0, 0 };
+        int tag;
+        seed = seed * 1103515245u + 12345u;
+        ts.tv_nsec = 400000 + (long)((seed >> 16) % 200000u);
+        nanosleep(&ts, NULL);
+        tag = __atomic_load_n(&nr_prof_tag, __ATOMIC_RELAXED);
+        if (tag > NR_P_OFF && tag < NR_P_COUNT) __atomic_fetch_add(&prof_hits[tag], 1u, __ATOMIC_RELAXED);
+    }
+    return NULL;
+}
+static void prof_report(double emu_ms)
+{
+    unsigned n[NR_P_COUNT], total = 0;
+    char line[640];
+    size_t len = 0;
+    int i;
+    for (i = 1; i < NR_P_COUNT; i++) total += n[i] = __atomic_exchange_n(&prof_hits[i], 0u, __ATOMIC_RELAXED);
+    if (!total) return;
+    line[0] = 0;
+    for (i = 1; i < NR_P_COUNT && len < sizeof(line); i++)
+        len += (size_t)SDL_snprintf(line + len, sizeof(line) - len, " %s %.2f (%.0f%%)",
+                prof_name[i], emu_ms * n[i] / total, 100.0 * n[i] / total);
+    NR_INFO("prof", "ms per frame:%s | %u cuplikan", line, total);
+}
+#endif
 extern bool nr_ws_hud_edges;
 extern int nr_ws_num, nr_ws_den; /* src/psx/gpu.c */
 extern bool nr_pgxp_light;        /* src/psx/gpu.c */
@@ -357,6 +398,13 @@ int main(int argc, char **argv)
             dbg_open(NULL);
         }
     }
+#ifdef __ANDROID__
+    /* sampler hanya jalan kalau Log debug = On */
+    if (dbg_enabled()) {
+        prof_run = 1;
+        if (pthread_create(&prof_thread, NULL, prof_sampler, NULL) != 0) prof_run = 0;
+    }
+#endif
     int dbg_sec_emu = dbg_section("emu");
     int dbg_sec_img = dbg_section("gambar");
     NR_INFO("render", "display API: %s", SDL_GetRendererName(ren));
@@ -625,6 +673,9 @@ int main(int argc, char **argv)
                 NR_INFO("rinci", "isi emu rata ms: gambar-konsol %.1f suara %.1f render-software %.1f cpu+lain %.1f",
                         g, s, r, AVG_MS(st.emu) - g - s - r);
                 nr_prof_gpu = nr_prof_spu = nr_prof_swr = 0;
+#ifdef __ANDROID__
+                if (prof_run) prof_report(AVG_MS(st.emu));
+#endif
                 if (gpu) {
                     NR_INFO("gpu", "per frame: draw %llu (opak %llu semi-tex %llu) salin-vram %llu [tex %llu clut %llu mask %llu copy %llu] (%llu ribu piksel)",
                             (unsigned long long)(nr_replay_draws / 60),
@@ -662,6 +713,12 @@ int main(int argc, char **argv)
     }
 #ifdef __ANDROID__
     adpf_shutdown();
+#endif
+#ifdef __ANDROID__
+    if (prof_run) {
+        __atomic_store_n(&prof_run, 0, __ATOMIC_RELAXED);
+        pthread_join(prof_thread, NULL);
+    }
 #endif
     dbg_close();
     if (au) SDL_DestroyAudioStream(au);

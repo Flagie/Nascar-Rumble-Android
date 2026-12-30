@@ -745,7 +745,7 @@ static void sync_run(psx *p)
 static void sync(psx *p)
 {
     uint64_t t = nr_prof_now();
-    sync_run(p);
+    NR_PROF(NR_P_SPU, sync_run(p));
     nr_prof_spu += nr_prof_now() - t;
 }
 

@@ -1,10 +1,13 @@
 /* Memory map and I/O dispatch. Reference: psx-spx "Memory Map", "I/O Map". */
+#include "common/prof.h"
 #include "psx.h"
 
 #include <string.h>
 
 static u32 io_read(psx *p, u32 phys, int width);
 static void io_write(psx *p, u32 phys, u32 v, int width);
+static u32 io_read_body(psx *p, u32 phys, int width);
+static void io_write_body(psx *p, u32 phys, u32 v, int width);
 
 static inline u32 phys_of(u32 addr)
 {
@@ -139,7 +142,7 @@ void bus_write8(psx *p, u32 addr, u8 v)
 
 /* ------------------------------------------------------------------- I/O */
 
-static u32 io_read(psx *p, u32 ph, int width)
+static u32 io_read_body(psx *p, u32 ph, int width)
 {
 #ifdef NR_AUDIT
     audit_io(ph, width, false);
@@ -171,7 +174,7 @@ static u32 io_read(psx *p, u32 ph, int width)
     return 0;
 }
 
-static void io_write(psx *p, u32 ph, u32 v, int width)
+static void io_write_body(psx *p, u32 ph, u32 v, int width)
 {
 #ifdef NR_AUDIT
     audit_io(ph, width, true);
@@ -210,4 +213,16 @@ static void io_write(psx *p, u32 ph, u32 v, int width)
         return;
     }
     NR_DBG("bus", "io write %08X = %08X (w%d) unhandled", ph, v, width);
+}
+
+static u32 io_read(psx *p, u32 ph, int width)
+{
+    u32 v;
+    NR_PROF(NR_P_IO, v = io_read_body(p, ph, width));
+    return v;
+}
+
+static void io_write(psx *p, u32 ph, u32 v, int width)
+{
+    NR_PROF(NR_P_IO, io_write_body(p, ph, v, width));
 }

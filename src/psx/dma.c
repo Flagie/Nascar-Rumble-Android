@@ -2,6 +2,7 @@
  * Transfers are executed immediately (block copies); completion IRQs are
  * raised after a short modelled delay so that software polling the busy bit
  * observes a transfer in progress like on hardware. */
+#include "common/prof.h"
 #include "psx.h"
 
 #include <string.h>
@@ -157,12 +158,17 @@ static void do_transfer(psx *p, int ch)
     }
 }
 
-void dma_event(psx *p)
+static void dma_event_body(psx *p)
 {
     int ch;
     u32 pend = p->dma.pending_done;
     p->dma.pending_done = 0;
     for (ch = 0; ch < 7; ch++) if (pend & (1u << ch)) { p->dma.active &= ~(1u << ch); finish(p, ch); }
+}
+
+void dma_event(psx *p)
+{
+    NR_PROF(NR_P_DMA, dma_event_body(p));
 }
 
 static void maybe_start(psx *p, int ch)
@@ -179,7 +185,7 @@ static void maybe_start(psx *p, int ch)
     if (ch == DMA_OTC && sync == 0 && !trigger) return;
     p->dma.chcr[ch] &= ~(1u << 28);
     p->dma.active |= 1u << ch;
-    do_transfer(p, ch);
+    NR_PROF(NR_P_DMA, do_transfer(p, ch));
 }
 
 void dma_write(psx *p, u32 addr, u32 v)

@@ -2,6 +2,7 @@
  * Implements: all R3000A integer instructions, load delay slots, branch delay
  * slots, COP0 exceptions/interrupts, COP2 (GTE) transfer instructions.
  * Reference: psx-spx "CPU Specifications". */
+#include "common/prof.h"
 #include "../render/pgxp.h"
 #include "psx.h"
 
@@ -205,7 +206,7 @@ void cpu_step_cop0_write(psx *p, u32 r, u32 v) { cop0_write(p, r, v); }
 #include "aot_runtime.inc"
 #endif
 
-void cpu_run(psx *p, u64 until)
+static void cpu_run_body(psx *p, u64 until)
 {
     psx_cpu *c = &p->cpu;
     const u64 entry = p->cycles;
@@ -254,7 +255,9 @@ void cpu_run(psx *p, u64 until)
         if (NR_UNLIKELY(p->ovr_bitmap != NULL)) {
             u32 ovr_phys = c->pc & 0x1FFFFFFFu;
             if (ovr_phys < PSX_RAM_SIZE && (p->ovr_bitmap[ovr_phys >> 5] & (1u << ((ovr_phys >> 2) & 7)))) {
-                if (psx_override_try(p, c->pc, lim)) continue;
+                bool taken;
+                NR_PROF(NR_P_NATIVE, taken = psx_override_try(p, c->pc, lim));
+                if (taken) continue;
             }
         }
         if (NR_UNLIKELY(do_strict)) {
@@ -487,7 +490,7 @@ void cpu_run(psx *p, u64 until)
                     continue;
                 }
                 if (rs & 0x10) {
-                    p->cycles += (u64)gte_command(&p->gte, instr & 0x01FFFFFFu);
+                    NR_PROF(NR_P_GTE, p->cycles += (u64)gte_command(&p->gte, instr & 0x01FFFFFFu));
                 } else {
                     switch (rs) {
                     case 0x00: LOADDELAY(rt, gte_read_data(&p->gte, (int)rd)); break;   /* MFC2 */
@@ -622,6 +625,11 @@ void cpu_run(psx *p, u64 until)
         c->r[0] = 0;
 #endif
     }
+}
+
+void cpu_run(psx *p, u64 until)
+{
+    NR_PROF(NR_P_CPU, cpu_run_body(p, until));
 }
 
 /* ------------------------------------------------------------ disassembler */

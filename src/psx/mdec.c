@@ -2,6 +2,7 @@
  * Decodes RLE macroblock streams (produced by the game's own VLC decoder)
  * into 4/8/15/24-bit pixels. Output is produced in the order DMA1 delivers it
  * (16x16 macroblocks in row-major order for colour modes). */
+#include "common/prof.h"
 #include "psx.h"
 
 #include <stdlib.h>
@@ -354,7 +355,7 @@ u32 mdec_read(psx *p, u32 reg)
     }
 }
 
-void mdec_dma_write(psx *p, u32 v) { accept_word(p, v); }
+void mdec_dma_write(psx *p, u32 v) { NR_PROF(NR_P_MDEC, accept_word(p, v)); }
 
 u32 mdec_dma_read(psx *p)
 {

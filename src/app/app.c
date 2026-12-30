@@ -774,12 +774,12 @@ void nr_app_frame(nr_app *a)
             else NR_ERR("app", "cannot write %s", path);
         }
     }
-    psx_run_frame(a->p);
+    NR_PROF(NR_P_LAIN, psx_run_frame(a->p));
     a->frame++;
     if (g_gte_log) { gte_probe = NULL; fclose(g_gte_log); g_gte_log = NULL; }
     if (a->swr_active && a->rec) {
         uint64_t t = nr_prof_now();
-        nr_swr_execute(a->swr, a->rec);
+        NR_PROF(NR_P_SWR, nr_swr_execute(a->swr, a->rec));
         nr_prof_swr += nr_prof_now() - t;
     }
     nr_audio_out_frame(a->aout, a);
