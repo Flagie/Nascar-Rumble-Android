@@ -462,6 +462,9 @@ int main(int argc, char **argv)
                         g->pgxp && nr_pgxp_light ? "-L" : "", range, g->texture_filter,
                         g->antialias > 1 ? g->antialias : 1);
                 NR_INFO("info", "%s", info_cfg);
+                if (dbg_enabled())
+                    dbg_log("setelan", "%s renderer=%s batas_fps=%d", info_cfg,
+                            gpu ? "GPU" : "CPU", cap30 ? 30 : 60);
             }
             info_done = true;
         }
@@ -561,7 +564,7 @@ int main(int argc, char **argv)
         {
             Uint64 work = (t1 - t0) + (now - t2);
             double work_ms = (double)work / 1e6;
-            dbg_frame(work_ms, cap30 ? 33.3 : 16.7);
+            dbg_frame(work_ms, 16.7); /* emulasi 60 Hz, juga saat tampilan 30 fps */
             if (dbg_enabled()) dbg_framestats_push(work_ms);
 #ifdef __ANDROID__
             static bool adpf_tried;
