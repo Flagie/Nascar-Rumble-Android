@@ -212,11 +212,18 @@ void cpu_run(psx *p, u64 until)
 #ifndef NR_RACE_AOT
     u32 ld_now_reg, ld_now_val;
     const u32 cpi = p->cycles_per_instr ? p->cycles_per_instr : 1;
+    const bool do_pgxp_cpu = p->gte.pgxp != NULL && p->gte.pgxp->render && !nr_pgxp_light;
+    const bool do_trace = p->trace;
+    const bool do_pcprof = p->pcprof != NULL;
+    const bool do_strict = do_pcprof && p->pcprof->strict_manual;
+    const bool do_exact = do_pcprof && p->pcprof->exact;
+    const u32 watch_pc = p->watch_pc;
+    const bool do_oc = p->cpu_overclock > 1;
 #endif
 
     while (!p->stop) {
 #ifndef NR_RACE_AOT
-        u32 instr, op;
+        u32 instr, op, pc, phys;
 #endif
         /* An event scheduled during the slice ends it as well, so every
          * event is dispatched right after the instruction that reaches it,
@@ -245,12 +252,12 @@ void cpu_run(psx *p, u64 until)
         audit_pc(p);
 #endif
         if (NR_UNLIKELY(p->ovr_bitmap != NULL)) {
-            u32 phys = c->pc & 0x1FFFFFFFu;
-            if (phys < PSX_RAM_SIZE && (p->ovr_bitmap[phys >> 5] & (1u << ((phys >> 2) & 7)))) {
+            u32 ovr_phys = c->pc & 0x1FFFFFFFu;
+            if (ovr_phys < PSX_RAM_SIZE && (p->ovr_bitmap[ovr_phys >> 5] & (1u << ((ovr_phys >> 2) & 7)))) {
                 if (psx_override_try(p, c->pc, lim)) continue;
             }
         }
-        if (p->pcprof && p->pcprof->strict_manual) {
+        if (NR_UNLIKELY(do_strict)) {
             psx_halt(p, "Strict manual frame=%llu PC=%08X caller_RA=%08X reason=%s",
                      (unsigned long long)p->gpu.frame_count + 1, c->pc, c->r[31],
                      c->branch ? "unconverted delay slot" : "no accepted manual implementation");
@@ -260,24 +267,28 @@ void cpu_run(psx *p, u64 until)
 #ifdef NR_RACE_AOT
         aot_dispatch(p, lim);
 #else
-        if (NR_UNLIKELY(!fetch(p, c->pc, &instr))) {
-            c->cur_pc = c->pc;
+        pc = c->pc;
+        phys = pc & 0x1FFFFFFFu;
+        if (NR_LIKELY((pc & 3) == 0 && phys < 0x00800000u)) {
+            instr = nr_rd32(p->ram + (phys & (PSX_RAM_SIZE - 1)));
+        } else if (NR_UNLIKELY(!fetch(p, pc, &instr))) {
+            c->cur_pc = pc;
             c->in_delay = c->branch;
-            address_error(p, EXC_ADEL, c->pc);
+            address_error(p, EXC_ADEL, pc);
             continue;
         }
-        if (NR_UNLIKELY(p->trace)) {
+        if (NR_UNLIKELY(do_trace)) {
             char buf[96];
-            cpu_disasm(c->pc, instr, buf, sizeof(buf));
-            NR_TRACE("cpu", "%08X: %08X  %s", c->pc, instr, buf);
+            cpu_disasm(pc, instr, buf, sizeof(buf));
+            NR_TRACE("cpu", "%08X: %08X  %s", pc, instr, buf);
         }
-        if (NR_UNLIKELY(c->pc == p->watch_pc && p->watch_pc)) {
-            NR_INFO("cpu", "watch pc %08X hit (ra=%08X sp=%08X a0=%08X a1=%08X a2=%08X a3=%08X s0=%08X s1=%08X s2=%08X s3=%08X s4=%08X s5=%08X SR=%08X I_STAT=%03X I_MASK=%03X frame=%llu)", c->pc, c->r[31], c->r[29], c->r[4], c->r[5], c->r[6], c->r[7], c->r[16], c->r[17], c->r[18], c->r[19], c->r[20], c->r[21], c->cop0[C0_SR], p->i_stat, p->i_mask, (unsigned long long)p->gpu.frame_count);
+        if (NR_UNLIKELY(watch_pc && pc == watch_pc)) {
+            NR_INFO("cpu", "watch pc %08X hit (ra=%08X sp=%08X a0=%08X a1=%08X a2=%08X a3=%08X s0=%08X s1=%08X s2=%08X s3=%08X s4=%08X s5=%08X SR=%08X I_STAT=%03X I_MASK=%03X frame=%llu)", pc, c->r[31], c->r[29], c->r[4], c->r[5], c->r[6], c->r[7], c->r[16], c->r[17], c->r[18], c->r[19], c->r[20], c->r[21], c->cop0[C0_SR], p->i_stat, p->i_mask, (unsigned long long)p->gpu.frame_count);
         }
         /* mode widescreen saja: pelacakan lewat CPU dilewati (mahal di HP) */
-        if (NR_UNLIKELY(p->gte.pgxp != NULL) && p->gte.pgxp->render && !nr_pgxp_light && NR_PGXP_FOLLOWS(instr)) pgxp_cpu(p, instr);
+        if (NR_UNLIKELY(do_pgxp_cpu) && NR_PGXP_FOLLOWS(instr)) pgxp_cpu(p, instr);
         c->last_instr = instr;
-        c->cur_pc = c->pc;
+        c->cur_pc = pc;
         c->in_delay = c->branch;
         c->branch = false;
         c->pc = c->next_pc;
@@ -285,24 +296,28 @@ void cpu_run(psx *p, u64 until)
         ld_now_reg = c->pend_reg;
         ld_now_val = c->pend_val;
         c->pend_reg = 0;
-        if (NR_UNLIKELY(p->cpu_overclock > 1)) {
+        if (NR_UNLIKELY(do_oc)) {
             if (++p->oc_count >= p->cpu_overclock) { p->oc_count = 0; p->cycles += cpi; }
         } else {
             p->cycles += cpi;
         }
         p->instr_count++;
-        if (NR_UNLIKELY(p->pcprof && p->pcprof->exact && (c->cur_pc & 0x1fffffffu) < 0x800000u))
+        if (NR_UNLIKELY(do_exact && phys < 0x800000u))
         {
             psx_profile *pr = p->pcprof;
-            u32 index = (c->cur_pc & (PSX_RAM_SIZE - 1)) >> 2;
+            u32 index = (pc & (PSX_RAM_SIZE - 1)) >> 2;
             if (pr->capture && (!pr->pc.hits[index] || pr->last_word[index] != instr)) {
                 fprintf(pr->capture, "%08X %08X\n", index * 4, instr);
                 pr->last_word[index] = instr;
             }
             ++pr->pc.hits[index];
         }
-        if ((c->cur_pc & 0xE0000000u) == 0xA0000000u || (c->cur_pc & 0x1FFFFFFFu) >= 0x1FC00000u) p->cycles += 3;
-        else if ((c->cur_pc & 0x1FFFFFFFu) < 0x00800000u) p->cycles += icache_cost(c, c->cur_pc);
+        if (NR_LIKELY(phys < 0x00800000u)) {
+            if (NR_UNLIKELY((pc & 0xE0000000u) == 0xA0000000u)) p->cycles += 3;
+            else p->cycles += icache_cost(c, pc);
+        } else if ((pc & 0xE0000000u) == 0xA0000000u || phys >= 0x1FC00000u) {
+            p->cycles += 3;
+        }
 
         op = instr >> 26;
         {

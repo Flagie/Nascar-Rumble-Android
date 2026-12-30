@@ -309,6 +309,9 @@ int main(int argc, char **argv)
     Uint64 next, mark, step = (Uint64)(1e9 / FPS);
     bool run = true, info_done = false;
     bool cap30 = false; /* Batas FPS dari menu: tampilkan 1 dari 2 frame */
+    float audio_ratio = 1.0f, audio_ratio_applied = 1.0f;
+    bool audio_started = false;
+    int underrun_logged = 0;
     Uint64 t0, t1, t2, t3;
 
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
@@ -339,19 +342,16 @@ int main(int argc, char **argv)
     SDL_SetWindowFullscreen(win, true); /* pulihkan setelah pemilih file */
     SDL_snprintf(logf, sizeof(logf), "%s/nrengine.log", home);
     nr_paths_init();
-    /* log ke file hanya kalau Log debug = On di launcher */
+    /* satu file log gabungan (nrengine.log) hanya kalau Log debug = On di launcher */
     {
-        char dbgf[1024];
         bool log_on = false;
-        SDL_snprintf(dbgf, sizeof(dbgf), "%s/debugkit.log", home);
         for (i = 1; i < argc; i++)
             if (!SDL_strcmp(argv[i], "--log")) { log_on = true; break; }
         if (log_on) {
             nr_log_set_file(logf);
             info_full = true;
-            dbg_open(dbgf);
-            dbg_crash_install(dbgf);
-            dbg_log("info", "display API: %s", SDL_GetRendererName(ren));
+            dbg_open(logf);
+            dbg_crash_install(logf);
             dbg_memory_log("mem");
         } else {
             dbg_open(NULL);
@@ -469,9 +469,9 @@ int main(int argc, char **argv)
             info_done = true;
         }
         t0 = SDL_GetTicksNS();
-        dbg_begin(dbg_sec_emu);
+        if (dbg_enabled()) dbg_begin(dbg_sec_emu);
         nr_app_frame(&a);
-        dbg_end(dbg_sec_emu);
+        if (dbg_enabled()) dbg_end(dbg_sec_emu);
         t1 = SDL_GetTicksNS();
         if (a.rec) st.cmds += a.rec->n;
         /* Android bisa mematikan aplikasi kapan saja: simpan memory card tiap ~2 detik
@@ -479,15 +479,41 @@ int main(int argc, char **argv)
         if (a.frame % 120 == 0) hle_flush_memcards(a.p);
 
         n = spu_pull_audio(a.p, pcm, 4096);
-        if (au && SDL_GetAudioStreamQueued(au) == 0) {
-            st.starved++;
-            if (dbg_enabled()) dbg_audio_underrun(0, st.starved);
+        if (au) {
+            const int target_q = 44100 * 4 * 8 / 100; /* ~80 ms target buffer */
+            const int max_q = 44100 * 4 * 20 / 100;   /* buang sampel hanya jika > ~200 ms */
+            int queued = SDL_GetAudioStreamQueued(au);
+            if (queued >= 0) {
+                if (queued > 0 || n > 0) audio_started = true;
+                if (audio_started && queued == 0) {
+                    st.starved++;
+                    if (dbg_enabled() && underrun_logged < 3) {
+                        dbg_audio_underrun(0, st.starved);
+                        underrun_logged++;
+                    }
+                }
+                if (audio_started) {
+                    float err = (float)(queued - target_q) / (float)target_q;
+                    float want;
+                    if (queued < target_q) {
+                        if (err < -1.0f) err = -1.0f;
+                        want = 1.0f + 0.30f * err; /* turun halus sampai 0.70x saat fps melambat */
+                    } else {
+                        if (err > 1.0f) err = 1.0f;
+                        want = 1.0f + 0.04f * err; /* kejar halus sampai 1.04x */
+                    }
+                    audio_ratio += (want - audio_ratio) * 0.12f;
+                    if (SDL_fabsf(audio_ratio - audio_ratio_applied) >= 0.003f) {
+                        SDL_SetAudioStreamFrequencyRatio(au, audio_ratio);
+                        audio_ratio_applied = audio_ratio;
+                    }
+                }
+                if (n && queued < max_q) SDL_PutAudioStreamData(au, pcm, (int)n * 4);
+            }
         }
-        /* buang sampel kalau antrean lebih dari ~150 ms agar suara tidak telat */
-        if (au && n && SDL_GetAudioStreamQueued(au) < 44100 * 4 * 15 / 100) SDL_PutAudioStreamData(au, pcm, (int)n * 4);
 
         t2 = SDL_GetTicksNS();
-        dbg_begin(dbg_sec_img);
+        if (dbg_enabled()) dbg_begin(dbg_sec_img);
         if (gpu) {
             nr_vpresent pr;
             char text[32];
@@ -560,12 +586,14 @@ int main(int argc, char **argv)
         }
 
         now = SDL_GetTicksNS();
-        dbg_end(dbg_sec_img);
+        if (dbg_enabled()) dbg_end(dbg_sec_img);
         {
             Uint64 work = (t1 - t0) + (now - t2);
             double work_ms = (double)work / 1e6;
-            dbg_frame(work_ms, 16.7); /* emulasi 60 Hz, juga saat tampilan 30 fps */
-            if (dbg_enabled()) dbg_framestats_push(work_ms);
+            if (dbg_enabled()) {
+                dbg_frame(work_ms, 16.7); /* emulasi 60 Hz, juga saat tampilan 30 fps */
+                dbg_framestats_push(work_ms);
+            }
 #ifdef __ANDROID__
             static bool adpf_tried;
             if (!adpf_tried) { adpf_tried = true; adpf_init((int64_t)step); }
@@ -586,11 +614,12 @@ int main(int argc, char **argv)
             SDL_snprintf(info_perf, sizeof(info_perf), "game %.0f emu %.1fms lambat %d",
                     (double)(a.p->gpu.flips - st.flips) / secs, AVG_MS(st.emu), st.slow);
             info_rev++;
-            NR_INFO("perf", "%.1f fps | game %.1f fps | rata/maks ms: emu %.1f/%.1f gambar %.1f/%.1f tampil %.1f/%.1f total %.1f/%.1f | lambat %d/60 | prim %llu cmd %llu per frame | audio kosong %d",
+            NR_INFO("perf", "%.1f fps | game %.1f fps | rata/maks ms: emu %.2f/%.2f gambar %.2f/%.2f tampil %.2f/%.2f total %.2f/%.2f | lambat %d/60 | prim %llu cmd %llu per frame | audio kosong %d rasio %.2fx",
                     fps, (double)(a.p->gpu.flips - st.flips) / secs,
                     AVG_MS(st.emu), MAX_MS(st.emu), AVG_MS(st.img), MAX_MS(st.img),
                     AVG_MS(st.pres), MAX_MS(st.pres), AVG_MS(st.work), MAX_MS(st.work), st.slow,
-                    (unsigned long long)((a.p->gpu.prims - st.prims) / 60), (unsigned long long)(st.cmds / 60), st.starved);
+                    (unsigned long long)((a.p->gpu.prims - st.prims) / 60), (unsigned long long)(st.cmds / 60),
+                    st.starved, (double)audio_ratio_applied);
             {
                 double g = nr_prof_gpu / 60e6, s = nr_prof_spu / 60e6, r = nr_prof_swr / 60e6;
                 NR_INFO("rinci", "isi emu rata ms: gambar-konsol %.1f suara %.1f render-software %.1f cpu+lain %.1f",
@@ -624,7 +653,7 @@ int main(int argc, char **argv)
 #endif
             st.prims = a.p->gpu.prims; st.flips = a.p->gpu.flips;
             SDL_zero(st.emu); SDL_zero(st.img); SDL_zero(st.pres); SDL_zero(st.work);
-            st.slow = st.starved = 0; st.cmds = 0;
+            st.slow = st.starved = 0; st.cmds = 0; underrun_logged = 0;
             mark = now; frames = 0;
         }
         next += step;
