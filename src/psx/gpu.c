@@ -20,6 +20,7 @@
 #include "common/prof.h"
 
 uint64_t nr_prof_gpu, nr_prof_spu, nr_prof_swr;
+int nr_prof_tag;
 bool nr_gpu_skip_sw = false; /* skip software rasterization when GPU replay is active */
 bool nr_pgxp_light = false;
 float nr_pgxp_far = 0.0f;       /* PGXP only up to this depth; 0 = everywhere */
@@ -584,6 +585,7 @@ static void pgxp_line_end(psx_gpu *g, nr_rvtx *o, const vtx *v)
 /* lebar tampilan bisa diatur frontend: 3/4 = 16:9, 3/5 = 20:9, 4/7 = 21:9 */
 int nr_ws_num = 3, nr_ws_den = 4;
 bool nr_ws_menu_stretch = false; /* Stretch penuh: menu ber-3D jangan disempitkan */
+bool nr_ws_hud_edges = false;    /* HUD kiri/kanan dirapatkan ke tepi layar */
 #define NR_WS_NUM ((float)nr_ws_num)
 #define NR_WS_DEN ((float)nr_ws_den)
 #define NR_WS_MIN_3D 16u /* projected triangles that make a frame 3D */
@@ -731,7 +733,15 @@ static void pgxp_sort_frame(psx_gpu *g, nr_rlist *l)
             }
             /* a backdrop or a fade covers the whole width: keep it */
             if (hi - lo >= width * 0.9f) continue;
-            ws_narrow(r->v, n, (float)r->clip_x1 + width * 0.5f);
+            {
+                float anchor = (float)r->clip_x1 + width * 0.5f;
+                if (nr_ws_hud_edges) {
+                    /* peta, posisi, lap: bagian kiri. Spidometer: bagian kanan. */
+                    if (hi <= (float)r->clip_x1 + width * 0.32f) anchor = (float)r->clip_x1;
+                    else if (lo >= (float)r->clip_x1 + width * 0.68f) anchor = (float)r->clip_x1 + width;
+                }
+                ws_narrow(r->v, n, anchor);
+            }
             r->flags |= RF_PRECISE;
             for (k = 0; k < n; k++) r->v[k].fw = 0.0f;
             c->ws_hud++;
@@ -1292,7 +1302,7 @@ void gpu_write_gp0(psx *p, u32 v)
     if (g->cmd_len >= g->cmd_need) {
         {
             uint64_t t = nr_prof_now();
-            exec_cmd(p);
+            NR_PROF(NR_P_GPU, exec_cmd(p));
             nr_prof_gpu += nr_prof_now() - t;
         }
         g->cmd_len = 0;
