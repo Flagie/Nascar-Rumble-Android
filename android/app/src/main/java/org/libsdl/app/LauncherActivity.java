@@ -23,7 +23,7 @@ public class LauncherActivity extends Activity {
     private static final int PICK = 1;
     private boolean importing, settings;
     private int tab;
-    private static final int SAVE_OUT = 2, SAVE_IN = 3, LOG_OUT = 4;
+    private static final int SAVE_OUT = 2, SAVE_IN = 3, LOG_OUT = 4, DBGLOG_OUT = 5;
 
     private static boolean hasGamepad() {
         for (int id : android.view.InputDevice.getDeviceIds()) {
@@ -287,6 +287,7 @@ public class LauncherActivity extends Activity {
             });
             if (logOn) {
                 action(rows, t("Save log", "Simpan log"), t("Save", "Simpan"), () -> create(LOG_OUT, "nrengine.log"));
+                action(rows, t("Save DebugKit log", "Simpan log DebugKit"), t("Save", "Simpan"), () -> create(DBGLOG_OUT, "debugkit.log"));
             }
         }
         LinearLayout body = new LinearLayout(this);
@@ -330,7 +331,9 @@ public class LauncherActivity extends Activity {
     }
 
     private void transfer(int request, Uri uri) {
-        File f = find(getFilesDir(), request == LOG_OUT ? "nrengine.log" : "memcard1.mcd");
+        String targetName = request == LOG_OUT ? "nrengine.log"
+                : request == DBGLOG_OUT ? "debugkit.log" : "memcard1.mcd";
+        File f = find(getFilesDir(), targetName);
         if (f == null) {
             toast(t("No file yet. Play once first.", "Belum ada file. Main dulu sekali."));
             return;

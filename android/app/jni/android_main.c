@@ -19,6 +19,13 @@
 #include "render/gpu_replay.h"
 #include "platform/video.h"
 #include "ui/font.h"
+#include "debugkit.h"
+#include "dbg_audio.h"
+#include "dbg_bios.h"
+#include "dbg_memcard.h"
+#include "dbg_memory.h"
+#include "dbg_crash.h"
+#include "dbg_framestats.h"
 
 extern bool nr_ws_menu_stretch;
 extern bool nr_ws_hud_edges;
@@ -333,8 +340,25 @@ int main(int argc, char **argv)
     SDL_snprintf(logf, sizeof(logf), "%s/nrengine.log", home);
     nr_paths_init();
     /* log ke file hanya kalau Log debug = On di launcher */
-    for (i = 1; i < argc; i++)
-        if (!SDL_strcmp(argv[i], "--log")) { nr_log_set_file(logf); info_full = true; }
+    {
+        char dbgf[1024];
+        bool log_on = false;
+        SDL_snprintf(dbgf, sizeof(dbgf), "%s/debugkit.log", home);
+        for (i = 1; i < argc; i++)
+            if (!SDL_strcmp(argv[i], "--log")) { log_on = true; break; }
+        if (log_on) {
+            nr_log_set_file(logf);
+            info_full = true;
+            dbg_open(dbgf);
+            dbg_crash_install(dbgf);
+            dbg_log("info", "display API: %s", SDL_GetRendererName(ren));
+            dbg_memory_log("mem");
+        } else {
+            dbg_open(NULL);
+        }
+    }
+    int dbg_sec_emu = dbg_section("emu");
+    int dbg_sec_img = dbg_section("gambar");
     NR_INFO("render", "display API: %s", SDL_GetRendererName(ren));
     nr_options_default(&a.opt);
     args[0] = "nrengine"; args[1] = disc;
@@ -394,7 +418,12 @@ int main(int argc, char **argv)
     if (gpu) nr_app_enable_recording(&a, true);
     else SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     au = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
-    if (au) SDL_ResumeAudioStreamDevice(au);
+    if (au) {
+        SDL_ResumeAudioStreamDevice(au);
+        dbg_audio_init(spec.freq, spec.channels, 4096);
+    } else {
+        dbg_audio_error(SDL_GetError(), -1);
+    }
     next = mark = SDL_GetTicksNS();
 
     while (run && !a.p->halted) {
@@ -437,7 +466,9 @@ int main(int argc, char **argv)
             info_done = true;
         }
         t0 = SDL_GetTicksNS();
+        dbg_begin(dbg_sec_emu);
         nr_app_frame(&a);
+        dbg_end(dbg_sec_emu);
         t1 = SDL_GetTicksNS();
         if (a.rec) st.cmds += a.rec->n;
         /* Android bisa mematikan aplikasi kapan saja: simpan memory card tiap ~2 detik
@@ -445,11 +476,15 @@ int main(int argc, char **argv)
         if (a.frame % 120 == 0) hle_flush_memcards(a.p);
 
         n = spu_pull_audio(a.p, pcm, 4096);
-        if (au && SDL_GetAudioStreamQueued(au) == 0) st.starved++;
+        if (au && SDL_GetAudioStreamQueued(au) == 0) {
+            st.starved++;
+            if (dbg_enabled()) dbg_audio_underrun(0, st.starved);
+        }
         /* buang sampel kalau antrean lebih dari ~150 ms agar suara tidak telat */
         if (au && n && SDL_GetAudioStreamQueued(au) < 44100 * 4 * 15 / 100) SDL_PutAudioStreamData(au, pcm, (int)n * 4);
 
         t2 = SDL_GetTicksNS();
+        dbg_begin(dbg_sec_img);
         if (gpu) {
             nr_vpresent pr;
             char text[32];
@@ -522,8 +557,12 @@ int main(int argc, char **argv)
         }
 
         now = SDL_GetTicksNS();
+        dbg_end(dbg_sec_img);
         {
             Uint64 work = (t1 - t0) + (now - t2);
+            double work_ms = (double)work / 1e6;
+            dbg_frame(work_ms, cap30 ? 33.3 : 16.7);
+            if (dbg_enabled()) dbg_framestats_push(work_ms);
 #ifdef __ANDROID__
             static bool adpf_tried;
             if (!adpf_tried) { adpf_tried = true; adpf_init((int64_t)step); }
@@ -538,6 +577,7 @@ int main(int argc, char **argv)
                     (unsigned)a.frame, (t1 - t0) / 1e6, (t3 - t2) / 1e6, (now - t3) / 1e6);
         }
         if (++frames == 60) {
+            if (dbg_enabled()) dbg_memory_log("mem");
             double secs = (double)(now - mark) / 1e9;
             fps = (float)((cap30 ? 30.0 : 60.0) / secs);
             SDL_snprintf(info_perf, sizeof(info_perf), "game %.0f emu %.1fms lambat %d",
@@ -591,6 +631,7 @@ int main(int argc, char **argv)
 #ifdef __ANDROID__
     adpf_shutdown();
 #endif
+    dbg_close();
     if (au) SDL_DestroyAudioStream(au);
     if (gpu) { vb.shutdown(&vb); nr_canvas_free(&cv); }
     nr_app_shutdown(&a);
